@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Combo Adda Men's Wear A to Z</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Poppins,sans-serif;background:#f6f6f8;color:#222}
+    header{background:#111;color:#fff;padding:16px;text-align:center}
+    header h1{font-family:Bungee,cursive;font-size:30px;color:#ffd23f;letter-spacing:2px}
+    header p{font-size:12px;color:#bbb}
+    nav{display:flex;gap:8px;overflow-x:auto;padding:10px;background:#fff;position:sticky;top:0;z-index:5;box-shadow:0 1px 4px #0002}
+    nav button{white-space:nowrap;border:1px solid #ddd;background:#fff;padding:8px 14px;border-radius:20px;cursor:pointer;font-family:inherit}
+    nav button.active{background:#111;color:#ffd23f;border-color:#111}
+    #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:12px;max-width:1100px;margin:auto}
+    .card{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 5px #0001;display:flex;flex-direction:column}
+    .card img{width:100%;height:170px;object-fit:cover;background:#eee}
+    .card .b{padding:10px;display:flex;flex-direction:column;gap:6px;flex:1}
+    .card h3{font-size:13px;font-weight:600}
+    .price{color:#0a7d2c;font-weight:600}
+    .buy{margin-top:auto;text-align:center;background:#ffd23f;color:#111;padding:8px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px}
+    .del{background:#c00;color:#fff;border:0;padding:6px;border-radius:6px;cursor:pointer;display:none}
+    body.admin .del{display:block}
+    section.page{display:none;max-width:700px;margin:20px auto;padding:16px;background:#fff;border-radius:12px}
+    footer{text-align:center;padding:20px;font-size:12px;color:#777}
+    footer a{color:#777;cursor:pointer;margin:0 8px}
+    #adminBox{display:none;max-width:500px;margin:12px auto;padding:14px;background:#fff;border-radius:12px}
+    #adminBox input,#adminBox select{width:100%;padding:9px;margin:5px 0;border:1px solid #ccc;border-radius:8px;font-family:inherit}
+    #adminBox button{padding:9px 14px;border:0;border-radius:8px;background:#111;color:#ffd23f;cursor:pointer;margin-right:6px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>COMBO ADDA</h1>
+    <p>Men's wear A to Z. Best picks, best combos.</p>
+  </header>
+  <nav id="nav"></nav>
+
+  <div id="adminBox">
+    <div id="loginPart">
+      <h3>Admin login</h3>
+      <input id="em" type="email" placeholder="Email">
+      <input id="pw" type="password" placeholder="Password">
+      <button onclick="login()">Login</button>
+    </div>
+    <div id="addPart" style="display:none">
+      <h3>Add product</h3>
+      <input id="pTitle" placeholder="Title">
+      <input id="pImg" placeholder="Image link">
+      <input id="pPrice" type="number" placeholder="Price in rupees">
+      <input id="pLink" placeholder="Buy link (Amazon, Flipkart, Meesho...)">
+      <select id="pCat"></select>
+      <button onclick="addProduct()">Save</button>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <main id="shop"><div id="grid"></div></main>
+
+  <section class="page" id="about">
+    <h2>About Combo Adda</h2>
+    <p style="margin-top:10px">Combo Adda brings you the best men's wear picks and money-saving combos in one place, so you don't waste time searching.</p>
+    <p style="margin-top:14px"><b>Pattipati Subbarayudu</b><br>Founder</p>
+    <p style="margin-top:14px"><a href="#" onclick="showShop()">Back to shop</a></p>
+  </section>
+
+  <footer>
+    <a onclick="showAbout()">About</a>
+    <a onclick="toggleAdmin()">Admin</a>
+    <p style="margin-top:8px">As an affiliate, we may earn a commission on purchases made through our links.</p>
+  </footer>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCbqi-THKTiwnwUTNvnNWkIWB1KueRjRHE",
+      authDomain: "combo-adda.firebaseapp.com",
+      projectId: "combo-adda",
+      storageBucket: "combo-adda.firebasestorage.app",
+      messagingSenderId: "715758846931",
+      appId: "1:715758846931:web:540514ea67d77c541c2526",
+      measurementId: "G-CDP45JCQ0V"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const cats = ["All","Combos","Shirts","T-Shirts","Pants","Jeans","Shoes","Watches","Belts","Wallets","Sunglasses","Innerwear"];
+    let current = "All";
+    let products = [];
+
+    const nav = document.getElementById("nav");
+    const sel = document.getElementById("pCat");
+
+    cats.forEach(c => {
+      const b = document.createElement("button");
+      b.textContent = c;
+      b.onclick = () => { current = c; showShop(); render(); };
+      nav.appendChild(b);
+      if (c !== "All") {
+        const o = document.createElement("option");
+        o.value = c;
+        o.textContent = c;
+        sel.appendChild(o);
+      }
+    });
+
+    function render() {
+      [...nav.children].forEach(b => b.classList.toggle("active", b.textContent === current));
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      const list = products.filter(p => current === "All" || p.category === current);
+      if (!list.length) {
+        grid.innerHTML = "<p style='padding:20px'>No products yet.</p>";
+        return;
+      }
+      list.forEach(p => {
+        const d = document.createElement("div");
+        d.className = "card";
+        d.innerHTML = `
+          <img src="${p.image}" alt="">
+          <div class="b">
+            <h3></h3>
+            <div class="price">₹${p.price}</div>
+            <a class="buy" target="_blank" rel="noopener sponsored" href="${p.link}">Buy Now</a>
+            <button class="del">Delete</button>
+          </div>`;
+        d.querySelector("h3").textContent = p.title;
+        d.querySelector(".del").onclick = async () => {
+          if (confirm("Delete?")) {
+            await deleteDoc(doc(db, "products", p.id));
+            load();
+          }
+        };
+        grid.appendChild(d);
+      });
+    }
+
+    async function load() {
+      const snap = await getDocs(query(collection(db, "products"), orderBy("created", "desc")));
+      products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    }
+
+    window.login = async () => {
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById("em").value, document.getElementById("pw").value);
+      } catch (e) {
+        alert("Wrong email or password");
+      }
+    };
+
+    window.logout = () => signOut(auth);
+
+    window.addProduct = async () => {
+      const g = id => document.getElementById(id).value.trim();
+      if (!g("pTitle") || !g("pImg") || !g("pPrice") || !g("pLink")) return alert("Fill all fields");
+      await addDoc(collection(db, "products"), {
+        title: g("pTitle"),
+        image: g("pImg"),
+        price: Number(g("pPrice")),
+        link: g("pLink"),
+        category: g("pCat"),
+        created: serverTimestamp()
+      });
+      ["pTitle","pImg","pPrice","pLink"].forEach(i => document.getElementById(i).value = "");
+      load();
+    };
+
+    window.toggleAdmin = () => {
+      const a = document.getElementById("adminBox");
+      a.style.display = a.style.display === "block" ? "none" : "block";
+    };
+    window.showAbout = () => {
+      document.getElementById("shop").style.display = "none";
+      document.getElementById("about").style.display = "block";
+    };
+    window.showShop = () => {
+      document.getElementById("shop").style.display = "block";
+      document.getElementById("about").style.display = "none";
+    };
+
+    onAuthStateChanged(auth, user => {
+      document.body.classList.toggle("admin", !!user);
+      document.getElementById("loginPart").style.display = user ? "none" : "block";
+      document.getElementById("addPart").style.display = user ? "block" : "none";
+    });
+
+    load();
+  </script>
+</body>
+</html>
